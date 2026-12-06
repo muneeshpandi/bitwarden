@@ -127,7 +127,7 @@ export const DefaultFeatureFlagValue = {
   [FeatureFlag.FillAssistRuleFallback]: FALSE,
   [FeatureFlag.DefaultPasswordManagerPrompt]: FALSE,
   [FeatureFlag.LitInlineMenuComponents]: FALSE,
-  [FeatureFlag.EnableInlineMenuFiltering]: FALSE,
+  [FeatureFlag.EnableInlineMenuFiltering]: true, // TEMP(local): enabled for local Firefox temp add-on. Do NOT commit — revert to FALSE before pushing.
   [FeatureFlag.EnableBasicAuthResponse]: FALSE,
 
   /* Desktop Native */
