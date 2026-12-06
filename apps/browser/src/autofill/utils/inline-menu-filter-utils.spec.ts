@@ -24,49 +24,26 @@ describe("filterInlineMenuCiphersByEnteredValue", () => {
     expect(filterInlineMenuCiphersByEnteredValue(entries, enteredValue, "en")).toBeUndefined();
   });
 
-  it("matches the trimmed, case-insensitive value against the username", () => {
+  it("returns the entries whose username starts with the trimmed, case-insensitive value", () => {
     expect(filterInlineMenuCiphersByEnteredValue(entries, "  JANE ", "en")).toStrictEqual([
       janeWork,
     ]);
   });
 
-  it("matches values that only contain the entered value", () => {
-    expect(filterInlineMenuCiphersByEnteredValue(entries, "doe", "en")).toStrictEqual([
-      janeWork,
-      johnPersonal,
-    ]);
+  it("does not match usernames or names that only contain the value", () => {
+    expect(filterInlineMenuCiphersByEnteredValue(entries, "doe", "en")).toStrictEqual([]);
   });
 
-  it("matches a word in the middle of the cipher name", () => {
-    const allcode = createEntry("cipher-3", "Allcode CSS AWS Login", "muneesh_allcode");
-    const amazon = createEntry("cipher-4", "Amazon online shopping", "919597273031");
-    const anil = createEntry("cipher-5", "Anil AWS Login", "info@assetize.it");
+  it("falls back to the cipher name when no username matches", () => {
+    expect(filterInlineMenuCiphersByEnteredValue(entries, "work", "en")).toStrictEqual([janeWork]);
+  });
+
+  it("does not consider cipher names when a username matches", () => {
+    const janeNamedEntry = createEntry("cipher-3", "jane's other login", "other@example.com");
+
     expect(
-      filterInlineMenuCiphersByEnteredValue([allcode, amazon, anil], "aws", "en"),
-    ).toStrictEqual([allcode, anil]);
-  });
-
-  it("matches the passkey username", () => {
-    const passkeyEntry: [string, CipherView] = [
-      "cipher-6",
-      mock<CipherView>({
-        name: "Passkey site",
-        type: CipherType.Login,
-        login: { username: undefined, fido2Credentials: [{ userName: "pk-user" }] },
-      }),
-    ];
-    expect(filterInlineMenuCiphersByEnteredValue([passkeyEntry], "pk-", "en")).toStrictEqual([
-      passkeyEntry,
-    ]);
-  });
-
-  it("orders exact, then prefix, then substring matches, keeping order within a rank", () => {
-    const substring = createEntry("cipher-7", "My jane login", "x@example.com");
-    const prefix = createEntry("cipher-8", "Other", "jane.smith@example.com");
-    const exact = createEntry("cipher-9", "jane", "y@example.com");
-    expect(
-      filterInlineMenuCiphersByEnteredValue([substring, prefix, janeWork, exact], "jane", "en"),
-    ).toStrictEqual([exact, prefix, janeWork, substring]);
+      filterInlineMenuCiphersByEnteredValue([janeWork, janeNamedEntry], "jane", "en"),
+    ).toStrictEqual([janeWork]);
   });
 
   it("matches the name of a cipher without a username", () => {

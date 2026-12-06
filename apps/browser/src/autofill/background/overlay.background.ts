@@ -85,6 +85,8 @@ import {
   InlineMenuFillTypes,
   MAX_SUB_FRAME_DEPTH,
 } from "../enums/autofill-overlay.enum";
+// FORK: inline-typed-filter. Use the fork matcher (substring + ranking), not upstream's prefix-only util.
+import { filterInlineMenuCiphersByEnteredValue } from "../fork/inline-menu-typed-filter";
 import AutofillField from "../models/autofill-field";
 import { AutofillOrchestrator, didFillOccur, shouldAutoCopyTotp } from "../orchestration";
 import { AutofillService, PageDetail } from "../services/abstractions/autofill.service";
@@ -99,7 +101,6 @@ import {
   specialCharacterToKeyMap,
 } from "../utils";
 import { trackGeneratedCredential } from "../utils/credential-history-utils";
-import { filterInlineMenuCiphersByEnteredValue } from "../utils/inline-menu-filter-utils";
 import { getSubFrameUrlVariations } from "../utils/url-variations";
 
 import {
@@ -177,6 +178,7 @@ export class OverlayBackground implements OverlayBackgroundInterface {
    * cipher the user actually logged in with. Deliberately NOT cleared on navigation, because the
    * login form and the 2FA prompt are usually separate page loads.
    */
+  // FORK: totp-filled-cipher
   private lastFilledCipherIdForTab: Record<number, string> = {};
   private inlineMenuFido2Credentials: Set<string> = new Set();
   private inlineMenuPageTranslations: Record<string, string> | null = null;
@@ -658,6 +660,7 @@ export class OverlayBackground implements OverlayBackgroundInterface {
     ]);
     const iconsServerUrl: string | null = env.getIconsUrl() ?? null;
     const unfilteredInlineMenuCiphersArray = Array.from(this.inlineMenuCiphers);
+    // FORK: totp-filled-cipher wraps the FORK: inline-typed-filter result.
     const inlineMenuCiphersArray = this.restrictTotpCiphersToFilledCipher(
       await this.filterInlineMenuCiphersByFieldValue(unfilteredInlineMenuCiphersArray),
     );
@@ -1593,7 +1596,7 @@ export class OverlayBackground implements OverlayBackgroundInterface {
         await this.authenticatePasskeyCredential(sender, credentialId);
       }
       this.updateLastUsedInlineMenuCipher(inlineMenuCipherId, cipher);
-      this.recordFilledCipherForTab(tabId, cipher);
+      this.recordFilledCipherForTab(tabId, cipher); // FORK: totp-filled-cipher
 
       if (cipher.login?.totp) {
         const totpResponse = await firstValueFrom(this.totpService.getCode$(cipher.login.totp));
@@ -1646,7 +1649,7 @@ export class OverlayBackground implements OverlayBackgroundInterface {
     }
 
     this.updateLastUsedInlineMenuCipher(inlineMenuCipherId, cipher);
-    this.recordFilledCipherForTab(tabId, cipher);
+    this.recordFilledCipherForTab(tabId, cipher); // FORK: totp-filled-cipher
   }
 
   /**
@@ -3636,6 +3639,7 @@ export class OverlayBackground implements OverlayBackgroundInterface {
     BrowserApi.messageListener("overlay.background", this.handleExtensionMessage);
     BrowserApi.addListener(chrome.webNavigation.onCommitted, this.handleWebNavigationOnCommitted);
     BrowserApi.addListener(chrome.runtime.onConnect, this.handlePortOnConnect);
+    // FORK: totp-filled-cipher
     BrowserApi.addListener(chrome.tabs.onRemoved, this.handleTabOnRemovedForFilledCipher);
 
     this.messageListener

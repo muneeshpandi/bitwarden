@@ -98,7 +98,7 @@ const FILTER_INLINE_MENU_BY_FIELD_VALUE = new UserKeyDefinition(
   AUTOFILL_SETTINGS_DISK,
   "filterInlineMenuByFieldValue",
   {
-    // Fork: on by default so typing in a username field filters the inline menu without opt-in.
+    // FORK: inline-typed-filter. On by default so typing filters the inline menu without opt-in.
     deserializer: (value: boolean) => value ?? true,
     clearOn: [],
   },
@@ -338,7 +338,8 @@ export class AutofillSettingsService implements AutofillSettingsServiceAbstracti
         distinctUntilChanged(),
         switchMap((available) =>
           available
-            ? this.filterInlineMenuByFieldValueState.state$.pipe(map((enabled) => enabled ?? true))
+            ? // FORK: inline-typed-filter. Default on (upstream defaults to false).
+              this.filterInlineMenuByFieldValueState.state$.pipe(map((enabled) => enabled ?? true))
             : of(undefined),
         ),
       );

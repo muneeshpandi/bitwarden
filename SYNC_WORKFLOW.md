@@ -98,6 +98,19 @@ git rebase --continue
 git rebase --abort
 ```
 
+> **Never resolve a conflict by blindly taking upstream's side in a file that has a
+> `FORK:` comment.** Keep the fork line and merge upstream's other changes around it.
+> See [Fork Features That Must Survive a Rebase](#fork-features-that-must-survive-a-rebase).
+
+After the rebase finishes, **before pushing**, confirm the fork features are still there:
+
+```bash
+nvm use          # reads .nvmrc -> Node 24
+scripts/fork/verify-fork-features.sh
+```
+
+If any check fails, fix it before Step 5.
+
 If you stashed in Step 1, restore your work:
 
 ```bash
@@ -207,11 +220,58 @@ git fetch upstream --prune
 git checkout main && git merge --ff-only upstream/main && git push origin main
 git checkout devopsminds/production
 git rebase upstream/main
-git push --force-with-lease origin devopsminds/production
 nvm use
-npm ci && npm run lint && npm test
+npm ci
+scripts/fork/verify-fork-features.sh   # must pass before pushing
+git push --force-with-lease origin devopsminds/production
+npm run lint && npm test
 npm run build:firefox --workspace @bitwarden/browser
 ```
+
+---
+
+## Fork Features That Must Survive a Rebase
+
+These are the reasons this fork exists. Every fork change inside an upstream file is tagged
+with a `FORK: <feature-id>` comment so it is easy to spot in a conflict:
+
+```bash
+git grep -n "FORK:"
+```
+
+### `inline-typed-filter`: typing in a username field filters the inline menu
+
+Typing in a login username/email field narrows the inline menu list. The typed text is
+matched anywhere (not only at the start) in the item name, login username and passkey
+username. Exact matches are listed first, then prefix matches, then substring matches.
+Upstream ships a weaker, opt-in, prefix-only version (PM-47627), so a careless conflict
+resolution silently drops ours.
+
+| Where                                                                                                                                    | What the fork needs                                                                                                                  |
+| ---------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/browser/src/autofill/fork/inline-menu-typed-filter.ts` (+ `.spec.ts`)                                                              | Fork-owned matcher. Upstream never touches `autofill/fork/`.                                                                         |
+| `apps/browser/src/autofill/background/overlay.background.ts`                                                                             | Import `filterInlineMenuCiphersByEnteredValue` from `../fork/inline-menu-typed-filter`, **not** `../utils/inline-menu-filter-utils`. |
+| `libs/common/src/autofill/services/autofill-settings.service.ts`                                                                         | `FILTER_INLINE_MENU_BY_FIELD_VALUE` deserializer and `filterInlineMenuByFieldValue$` default to `true`.                              |
+| `libs/common/src/enums/feature-flag.enum.ts`                                                                                             | `[FeatureFlag.EnableInlineMenuFiltering]: true`.                                                                                     |
+| `apps/browser/src/autofill/background/overlay.background.spec.ts`, `libs/common/src/autofill/services/autofill-settings.service.spec.ts` | Tests assert substring matching and default-on; keep the fork versions.                                                              |
+
+Leave `apps/browser/src/autofill/utils/inline-menu-filter-utils.ts` exactly as upstream has
+it, so that file never conflicts.
+
+If upstream renames or restructures this code (for example, the import line or
+`filterInlineMenuByFieldValue$` disappears), don't drop the feature. Find upstream's new
+equivalent and wire the fork matcher and default-on into it, then update
+`scripts/fork/verify-fork-features.sh` to match.
+
+### `totp-filled-cipher`: verification-code menu shows only the login just filled
+
+`overlay.background.ts`: `restrictTotpCiphersToFilledCipher` wraps the filtered cipher list
+in `getInlineMenuCipherData`, and `recordFilledCipherForTab` runs after each fill.
+
+### Checking the result
+
+`scripts/fork/verify-fork-features.sh` checks every item above and runs the related tests.
+Run it after every rebase, before pushing. `--no-tests` runs only the quick text checks.
 
 ---
 
