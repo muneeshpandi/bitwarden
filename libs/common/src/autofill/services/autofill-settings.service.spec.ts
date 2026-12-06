@@ -112,18 +112,18 @@ describe("AutofillSettingsService", () => {
   });
 
   describe("filterInlineMenuByFieldValue$", () => {
-    it("emits false by default when the feature flag is on", async () => {
-      await expect(
-        firstValueFrom(autofillSettingsService.filterInlineMenuByFieldValue$),
-      ).resolves.toBe(false);
-    });
-
-    it("emits the stored value when the feature flag is on", async () => {
-      await autofillSettingsService.setFilterInlineMenuByFieldValue(true);
-
+    it("emits true by default when the feature flag is on", async () => {
       await expect(
         firstValueFrom(autofillSettingsService.filterInlineMenuByFieldValue$),
       ).resolves.toBe(true);
+    });
+
+    it("emits the stored value when the feature flag is on", async () => {
+      await autofillSettingsService.setFilterInlineMenuByFieldValue(false);
+
+      await expect(
+        firstValueFrom(autofillSettingsService.filterInlineMenuByFieldValue$),
+      ).resolves.toBe(false);
     });
 
     it("emits undefined when the feature flag is off, even if the stored value is true", async () => {

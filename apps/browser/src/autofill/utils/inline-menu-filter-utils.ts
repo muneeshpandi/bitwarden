@@ -12,9 +12,51 @@ function normalizeForMatching(value: string, locale?: string): string {
 }
 
 /**
- * Narrows inline menu cipher entries by a value the user entered. Returns the entries whose
- * login username starts with the value or, when no username matches, the entries whose name
- * starts with it. Never adds entries.
+ * Collects the values a cipher can be matched against: the cipher name, the login username,
+ * and the passkey username (the inline menu shows it in place of the login username for
+ * passkey entries).
+ *
+ * @param cipher - The cipher to collect values for.
+ */
+function getCipherMatchValues(cipher: CipherView): string[] {
+  const passkeyUsername = cipher.login?.fido2Credentials?.[0]?.userName;
+  return [cipher.name, cipher.login?.username, passkeyUsername].filter(
+    (value): value is string => typeof value === "string" && value.length > 0,
+  );
+}
+
+/**
+ * Scores a cipher against the entered value. Lower is a stronger match:
+ * 0 exact, 1 prefix, 2 substring. Returns `null` when nothing matches.
+ */
+function getCipherMatchRank(
+  cipher: CipherView,
+  normalizedEnteredValue: string,
+  locale?: string,
+): number | null {
+  let bestRank: number | null = null;
+  for (const value of getCipherMatchValues(cipher)) {
+    const normalizedValue = normalizeForMatching(value, locale);
+    let rank: number | null = null;
+    if (normalizedValue === normalizedEnteredValue) {
+      rank = 0;
+    } else if (normalizedValue.startsWith(normalizedEnteredValue)) {
+      rank = 1;
+    } else if (normalizedValue.includes(normalizedEnteredValue)) {
+      rank = 2;
+    }
+    if (rank !== null && (bestRank === null || rank < bestRank)) {
+      bestRank = rank;
+    }
+  }
+  return bestRank;
+}
+
+/**
+ * Narrows inline menu cipher entries by a value the user entered. An entry matches when its
+ * name, login username, or passkey username contains the value (case-insensitive). Matches are
+ * ordered by relevance (exact, then prefix, then substring); entries with the same relevance
+ * keep their original order. Never adds entries.
  *
  * @param inlineMenuCipherEntries - The page-matched inline menu cipher entries, keyed by inline menu cipher id.
  * @param enteredValue - The value entered in the focused field.
@@ -31,15 +73,14 @@ export function filterInlineMenuCiphersByEnteredValue(
     return undefined;
   }
 
-  const valueMatches = (cipherValue: string | undefined) =>
-    !!cipherValue && normalizeForMatching(cipherValue, locale).startsWith(normalizedEnteredValue);
-
-  const usernameMatches = inlineMenuCipherEntries.filter(([, cipher]) =>
-    valueMatches(cipher.login?.username),
-  );
-  if (usernameMatches.length) {
-    return usernameMatches;
-  }
-
-  return inlineMenuCipherEntries.filter(([, cipher]) => valueMatches(cipher.name));
+  return inlineMenuCipherEntries
+    .map(
+      (entry, index) =>
+        [entry, getCipherMatchRank(entry[1], normalizedEnteredValue, locale), index] as const,
+    )
+    .filter(
+      (ranked): ranked is readonly [[string, CipherView], number, number] => ranked[1] !== null,
+    )
+    .sort((a, b) => a[1] - b[1] || a[2] - b[2])
+    .map(([entry]) => entry);
 }

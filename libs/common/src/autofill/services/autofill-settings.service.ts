@@ -98,7 +98,8 @@ const FILTER_INLINE_MENU_BY_FIELD_VALUE = new UserKeyDefinition(
   AUTOFILL_SETTINGS_DISK,
   "filterInlineMenuByFieldValue",
   {
-    deserializer: (value: boolean) => value ?? false,
+    // Fork: on by default so typing in a username field filters the inline menu without opt-in.
+    deserializer: (value: boolean) => value ?? true,
     clearOn: [],
   },
 );
@@ -171,7 +172,7 @@ export abstract class AutofillSettingsServiceAbstraction {
   showInlineMenuSshKeys$: Observable<boolean>;
   setShowInlineMenuSshKeys: (newValue: boolean) => Promise<void>;
   /**
-   * Whether the user has enabled filtering the inline menu by the entered field value.
+   * Whether the user has enabled filtering the inline menu by the entered field value. Defaults to true.
    * Emits `undefined` when the feature is unavailable, per the
    * {@link FeatureFlag.EnableInlineMenuFiltering} flag.
    */
@@ -337,7 +338,7 @@ export class AutofillSettingsService implements AutofillSettingsServiceAbstracti
         distinctUntilChanged(),
         switchMap((available) =>
           available
-            ? this.filterInlineMenuByFieldValueState.state$.pipe(map((enabled) => enabled ?? false))
+            ? this.filterInlineMenuByFieldValueState.state$.pipe(map((enabled) => enabled ?? true))
             : of(undefined),
         ),
       );

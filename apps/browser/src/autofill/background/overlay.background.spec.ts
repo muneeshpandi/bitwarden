@@ -1301,21 +1301,32 @@ describe("OverlayBackground", () => {
         expect(overlayBackground["inlineMenuFilterIsActive"]).toBe(true);
       });
 
-      it("does not consider cipher names when a username matches", async () => {
+      it("ranks prefix matches above substring matches", async () => {
         const originalName = loginCipher2.name;
-        loginCipher2.name = "username-1-other";
+        loginCipher2.name = "my username-1 login";
         overlayBackground["focusedFieldValue"] = "username-1";
-
         try {
-          expect(await getFilteredIds()).toStrictEqual(["inline-menu-cipher-0"]);
+          overlayBackground["inlineMenuCiphers"] = new Map([
+            ["inline-menu-cipher-1", loginCipher2],
+            ["inline-menu-cipher-0", loginCipher1],
+          ]);
+          expect(await getFilteredIds()).toStrictEqual([
+            "inline-menu-cipher-0",
+            "inline-menu-cipher-1",
+          ]);
         } finally {
           loginCipher2.name = originalName;
         }
       });
 
-      it("does not match usernames or names that only contain the value", async () => {
+      it("matches usernames or names that contain the value", async () => {
         overlayBackground["focusedFieldValue"] = "ame-1";
+        expect(await getFilteredIds()).toStrictEqual(["inline-menu-cipher-0"]);
+        expect(overlayBackground["inlineMenuFilterIsActive"]).toBe(true);
+      });
 
+      it("keeps the full count when nothing matches", async () => {
+        overlayBackground["focusedFieldValue"] = "no-such-cipher";
         expect(await getFilteredIds()).toStrictEqual([]);
         expect(overlayBackground["inlineMenuFilterIsActive"]).toBe(true);
         expect(overlayBackground["currentInlineMenuCiphersCount"]).toBe(2);
